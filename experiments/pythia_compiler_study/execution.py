@@ -11,7 +11,7 @@ import zipfile
 import numpy as np
 import torch
 
-from routing_aware_atos import pythia_compiler_v1 as compiler
+from tangent_replay import pythia_compiler_v1 as compiler
 from .inputs import ROOT, HOME, digest
 
 
@@ -40,7 +40,7 @@ def prepare_context(model, record, mode):
     if adapter is not None:
         context.native_adapter = adapter
     if mode.startswith("packed_graph_"):
-        from routing_aware_atos.pythia_graph_operators_v1 import GraphOperatorEngine
+        from tangent_replay.pythia_graph_operators_v1 import GraphOperatorEngine
         try:
             context.operator_engine = GraphOperatorEngine(context, warmup=1, isolated_worker=True)
         except BaseException:
@@ -84,7 +84,7 @@ def evaluate(context, masks, mode="compiled", batch=16, **kwargs):
         result.pop("full_logits", None)
         return result
     if mode.startswith("packed_"):
-        from routing_aware_atos.pythia_packed_compiler_v1 import evaluate_packed
+        from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
         from .cuda_reference import NativeMaskScalarAdapter
         if mode not in EXTENSION_MODES:
             raise ValueError("Unknown native packing profile.")
@@ -102,13 +102,13 @@ def evaluate(context, masks, mode="compiled", batch=16, **kwargs):
         result["mode"] = mode
         return result
     if mode in ("canonical_cached", "canonical_shared"):
-        from routing_aware_atos.pythia_canonical_compiler_v1 import evaluate_canonical
+        from tangent_replay.pythia_canonical_compiler_v1 import evaluate_canonical
         result = evaluate_canonical(context, masks, batch=batch, sharing=mode == "canonical_shared", **kwargs)
         result["implementation_mode"] = result["mode"]
         result["mode"] = mode
         return result
     if mode in ("cached_compiled", "shared"):
-        from routing_aware_atos.pythia_shared_compiler_v1 import evaluate_shared
+        from tangent_replay.pythia_shared_compiler_v1 import evaluate_shared
         result = evaluate_shared(context, masks, batch=batch, sharing=mode == "shared", **kwargs)
         result["implementation_mode"] = result["mode"]
         result["mode"] = mode

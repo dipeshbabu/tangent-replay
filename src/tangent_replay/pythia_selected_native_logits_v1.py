@@ -37,7 +37,7 @@ def source_binding(root=ROOT):
             raise ValueError("The selected-state accessor's exact native source binding changed: " + name)
     if hashlib.sha256((root / SNAPSHOT).read_bytes()).hexdigest() != BOUND_SOURCES[CONTROLLER_SOURCE]:
         raise ValueError("The preserved pre-accessor controller source changed.")
-    return {"controller_module": "routing_aware_atos.pythia_conditional_bank_v3",
+    return {"controller_module": "tangent_replay.pythia_conditional_bank_v3",
             "controller_class": "NativeConditionalBank", "sources": dict(BOUND_SOURCES),
             "preserved_controller_source": SNAPSHOT,
             "accessor_source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),

@@ -15,9 +15,9 @@ import torch
 
 from experiments.pythia_compiler_study.inputs import make_bank, seed_for
 from experiments.pythia_compiler_study.ranking import rank_nodes
-from routing_aware_atos import pythia_canonical_compiler_v1 as primitive
-from routing_aware_atos.pythia_compiler_v1 import prepare
-from routing_aware_atos.pythia_packed_compiler_v1 import evaluate_packed
+from tangent_replay import pythia_canonical_compiler_v1 as primitive
+from tangent_replay.pythia_compiler_v1 import prepare
+from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
 
 
 TOLERANCE = 1e-4

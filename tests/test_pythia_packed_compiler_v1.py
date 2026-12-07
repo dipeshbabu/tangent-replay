@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from routing_aware_atos import pythia_compiler_v1 as baseline
-from routing_aware_atos.pythia_packed_compiler_v1 import evaluate_packed
+from tangent_replay import pythia_compiler_v1 as baseline
+from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
 from test_pythia_canonical_compiler_v1 import canonical_model
 from test_pythia_compiler_v1 import donor_capture, hooks_and_modules, literal_logits, masks, tokens
 
@@ -94,7 +94,7 @@ def test_unpacked_control_omits_unused_final_state_storage(canonical_model, monk
 
 
 def test_optional_operator_engine_routes_all_primitives_and_preserves_eager_results(canonical_model):
-    from routing_aware_atos.pythia_canonical_compiler_v1 import _preprojection, _project
+    from tangent_replay.pythia_canonical_compiler_v1 import _preprojection, _project
 
     model = canonical_model
     context = baseline.prepare(model, tokens(model, [1, 2, 5, 7]), tokens(model, [1, 4, 2, 9]), [3, 4])

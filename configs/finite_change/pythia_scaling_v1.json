@@ -1,0 +1,96 @@
+{
+  "schema": "causal_compiler_model_suite_v1",
+  "prepared_date": "2026-11-17",
+  "status": "selected_suite_runtime_adaptation_pending",
+  "family": "Pythia",
+  "size_limit_interpretation": "User-selected Pythia base suite from 70M through 1.4B.",
+  "models": [
+    {
+      "repository": "EleutherAI/pythia-70m",
+      "revision_label": "step143000",
+      "immutable_revision": "de3e4e2d6cbb3b1a51f90fe153ea51fcd8c7c852",
+      "variant": "base_standard_pile",
+      "model_card": "https://huggingface.co/EleutherAI/pythia-70m",
+      "runtime_qualification": "pending",
+      "device_plan": "local_gpu_candidate"
+    },
+    {
+      "repository": "EleutherAI/pythia-160m",
+      "revision_label": "step143000",
+      "immutable_revision": "b56d9bee36300031aeea723b73c4d62ac7fa71a2",
+      "variant": "base_standard_pile",
+      "model_card": "https://huggingface.co/EleutherAI/pythia-160m",
+      "runtime_qualification": "pending",
+      "device_plan": "local_gpu_candidate"
+    },
+    {
+      "repository": "EleutherAI/pythia-410m",
+      "revision_label": "step143000",
+      "immutable_revision": "bba6a464f54bbf08fc174cfb351d9794d58af21d",
+      "variant": "base_standard_pile",
+      "model_card": "https://huggingface.co/EleutherAI/pythia-410m",
+      "runtime_qualification": "pending",
+      "device_plan": "local_gpu_candidate"
+    },
+    {
+      "repository": "EleutherAI/pythia-1b",
+      "revision_label": "step143000",
+      "immutable_revision": "c0fea4b917615c60370c0aeb76877f18fef30ab3",
+      "variant": "base_standard_pile",
+      "model_card": "https://huggingface.co/EleutherAI/pythia-1b",
+      "runtime_qualification": "pending",
+      "device_plan": "larger_gpu_needed_for_fp32_residency"
+    },
+    {
+      "repository": "EleutherAI/pythia-1.4b",
+      "revision_label": "step143000",
+      "immutable_revision": "9cc5c8c8148a4e0115d9e29c6b4f21124cfe748a",
+      "variant": "base_standard_pile",
+      "model_card": "https://huggingface.co/EleutherAI/pythia-1.4b",
+      "runtime_qualification": "pending",
+      "device_plan": "larger_gpu_needed_for_fp32_residency"
+    }
+  ],
+  "reason": "Five standard Pythia base checkpoints trained on the same data in the same order.",
+  "primary_sources": [
+    "https://github.com/EleutherAI/pythia",
+    "https://proceedings.mlr.press/v202/biderman23a.html"
+  ],
+  "execution_preparation": {
+    "device": "CUDA",
+    "placement": "resident",
+    "models_per_worker": 1,
+    "precision": "FP32",
+    "tf32": false,
+    "adapter_status": "Pending. The existing compiler explicitly rejects parallel attention/MLP residual blocks.",
+    "semantic_requirement": "Preserve shared block inputs to parallel attention and MLP branches, native residual merging, donor replacements and causal row dependencies.",
+    "checkpoint_identity_status": "5 of five official final-step commits resolved.",
+    "qualification_status": "Pending independent native-output, selection and restoration checks.",
+    "study_protocol_status": "Pending adaptation of the existing matched-cost, numerical and behavioral evaluation.",
+    "gpu_runs_started": false,
+    "local_gpu": {
+      "name": "NVIDIA GeForce GTX 1650",
+      "memory_mib": 4096,
+      "torch": "2.6.0+cu124",
+      "cuda": "12.4",
+      "cuda_available": true,
+      "policy": "Use the local GPU first and assess each checkpoint's actual memory demand.",
+      "native_cuda_fp32_check": "passed",
+      "preflight_record": "artifacts/pythia_compiler_study_v1/local_gpu_preflight_v1.json",
+      "70m_native_forward_pilot": "passed_two_calls_fp32",
+      "70m_pilot_record": "artifacts\\pythia_compiler_study_v1\\70m_native_gpu_smoke_v1.json",
+      "70m_peak_allocated_bytes": 322043904,
+      "native_environment": {
+        "torch": "2.6.0+cu124",
+        "transformers": "4.46.3"
+      }
+    }
+  },
+  "reporting": {
+    "historical_measurements": "Retain original model identities and numerical outcomes.",
+    "new_results": "Pending",
+    "manuscript_replacement": "Use newly measured and qualified Pythia observations for the replacement empirical study.",
+    "paper_scope": "Only the five selected Pythia variants appear in the active manuscript."
+  },
+  "updated_date": "2026-11-18"
+}

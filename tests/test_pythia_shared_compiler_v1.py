@@ -2,8 +2,8 @@
 import pytest
 import torch
 
-from routing_aware_atos import pythia_compiler_v1 as baseline
-from routing_aware_atos.pythia_shared_compiler_v1 import evaluate_shared
+from tangent_replay import pythia_compiler_v1 as baseline
+from tangent_replay.pythia_shared_compiler_v1 import evaluate_shared
 from test_pythia_compiler_v1 import donor_capture, hooks_and_modules, literal_logits, masks, model, tokens
 
 

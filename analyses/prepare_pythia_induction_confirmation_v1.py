@@ -71,7 +71,7 @@ def prepare():
                                          "method_startup": "Every timed workflow still charges its own controller/capture construction and cleanup",
                                          "interpretation": "No first timed arm uniquely pays shared library/context first-use costs; old head observations remain untouched/inconclusive"},
         "method_families": {"controls": list(contracts.CONTROLS), "treatment": contracts.TREATMENT,
-                            "conditional_module": "routing_aware_atos.pythia_conditional_bank_v3",
+                            "conditional_module": "tangent_replay.pythia_conditional_bank_v3",
                             "410_status": "Source bounds extended; native induction-profile qualification pending, not evidence of a pass",
                             "readout": "Same originalT-row normalized-state packing; original full native vocabulary matrix; no VMM/thin/approximate head"},
         "DEV_selection": {"chunks": list(contracts.CHUNKS), "all_cells_retained": True,

@@ -102,8 +102,8 @@ class OwnedExecutor:
         started = time.perf_counter()
         try:
             if self.method.startswith("conditional_"):
-                from routing_aware_atos.pythia_compiler_v1 import prepare
-                from routing_aware_atos.pythia_conditional_bank_v3 import NativeConditionalBank
+                from tangent_replay.pythia_compiler_v1 import prepare
+                from tangent_replay.pythia_conditional_bank_v3 import NativeConditionalBank
                 self.context = prepare(self.model, self.record["input_ids"], self.record["donor_input_ids"], self.record["labels"])
                 profile = "whole_core" if self.method == "conditional_whole_core" else "if_skips"
                 self.controller = NativeConditionalBank(self.context, self.initial_masks, profile=profile,
@@ -150,7 +150,7 @@ class OwnedExecutor:
         if len(values) != 1:
             raise ValueError("Selected-circuit full-vocabulary validation requires exactly one winner.")
         if self.controller is not None:
-            from routing_aware_atos.pythia_selected_native_logits_v1 import evaluate_selected
+            from tangent_replay.pythia_selected_native_logits_v1 import evaluate_selected
             return evaluate_selected(self.controller, values)
         result = self.evaluate(values, return_logits=True)
         logits = result.get("logits")

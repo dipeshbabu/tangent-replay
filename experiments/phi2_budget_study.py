@@ -16,7 +16,7 @@ from experiments.phi_compiler_study import (
 )
 from experiments.pythia_compiler_study.inputs import make_bank, seed_for
 from experiments.pythia_compiler_study.ranking import rank_nodes
-from routing_aware_atos.pythia_packed_compiler_v1 import evaluate_packed
+from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
 
 
 DEADLINE = 60.0

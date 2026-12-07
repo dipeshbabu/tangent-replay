@@ -7,10 +7,10 @@ import torch
 from transformers import GPTNeoXConfig, GPTNeoXForCausalLM
 
 from experiments.pythia_compiler_study.cuda_reference import NativeMaskScalarAdapter
-from routing_aware_atos import pythia_compiler_v1 as baseline
-from routing_aware_atos import pythia_graph_operators_v1 as graphs
-from routing_aware_atos.pythia_canonical_compiler_v1 import _preprojection, _project
-from routing_aware_atos.pythia_packed_compiler_v1 import evaluate_packed
+from tangent_replay import pythia_compiler_v1 as baseline
+from tangent_replay import pythia_graph_operators_v1 as graphs
+from tangent_replay.pythia_canonical_compiler_v1 import _preprojection, _project
+from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
 from test_pythia_compiler_v1 import donor_capture, hooks_and_modules, literal_logits, masks, tokens
 
 

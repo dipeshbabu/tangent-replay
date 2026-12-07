@@ -8,7 +8,7 @@ import time
 import numpy as np
 import torch
 
-from routing_aware_atos import pythia_compiler_v1 as compiler
+from tangent_replay import pythia_compiler_v1 as compiler
 from .execution import (HOME, OUT, ROOT, RESTORATION_ALLOWANCE, digest, errors, freeze,
                         literal_bank, measured_cell, read, save, save_arrays, state_identity, evaluate, MODES,
                         prepare_context, close_context)

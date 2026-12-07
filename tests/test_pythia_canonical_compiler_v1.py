@@ -5,8 +5,8 @@ import pytest
 import torch
 from transformers import GPTNeoXConfig, GPTNeoXForCausalLM
 
-from routing_aware_atos import pythia_compiler_v1 as baseline
-from routing_aware_atos.pythia_canonical_compiler_v1 import evaluate_canonical
+from tangent_replay import pythia_compiler_v1 as baseline
+from tangent_replay.pythia_canonical_compiler_v1 import evaluate_canonical
 from test_pythia_compiler_v1 import donor_capture, hooks_and_modules, literal_logits, masks, tokens
 
 

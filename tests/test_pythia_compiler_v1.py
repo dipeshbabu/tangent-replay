@@ -7,7 +7,7 @@ import pytest
 import torch
 from transformers import GPTNeoXConfig, GPTNeoXForCausalLM
 
-from routing_aware_atos import pythia_compiler_v1 as compiler
+from tangent_replay import pythia_compiler_v1 as compiler
 
 
 @pytest.fixture(scope="module")

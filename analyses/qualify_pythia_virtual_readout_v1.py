@@ -17,7 +17,7 @@ import time
 import numpy as np
 
 from analyses.audit_pythia_local_study_v1 import qualification_vectors, RESTORATION_ALLOWANCE
-from routing_aware_atos.pythia_virtual_readout_v1 import plan_pages, padded_placement
+from tangent_replay.pythia_virtual_readout_v1 import plan_pages, padded_placement
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -180,7 +180,7 @@ def arm(model, packet, labels, method, expected):
                 "scope": "Unsupported modulo placement decided on CPU before any projection or device operation."}, None
     import torch
     from experiments.pythia_compiler_study.cuda_reference import model_identity
-    from routing_aware_atos.pythia_virtual_readout_v1 import OfficialCudaDriver, ShadowHead
+    from tangent_replay.pythia_virtual_readout_v1 import OfficialCudaDriver, ShadowHead
 
     original = model.embed_out.weight
     signature = model_identity(model)

@@ -206,7 +206,7 @@ def ensure_forward(model, environment, entry, cache, observe=None):
     if old is not None:
         return path, old, arrays, False
     if observe is None:
-        from routing_aware_atos.pythia_native_cloze_observer_v1 import observe
+        from tangent_replay.pythia_native_cloze_observer_v1 import observe
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         arrays, observation = observe(model, entry["input_ids"], capture_anchors=entry["capture_anchors"])
