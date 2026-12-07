@@ -45,7 +45,7 @@ def immutable(path, value):
 def plan():
     src = {Path(__file__).resolve(), *list((ROOT/"experiments/pythia_compiler_study").glob("*.py")),
            ROOT/"experiments/compiler_scale/protocol.py",
-           *list((ROOT/"src/routing_aware_atos").glob("pythia*.py")),
+           *list((ROOT/"src/tangent_replay").glob("pythia*.py")),
            *list((ROOT/"analyses").glob("pythia_induction*.py"))}
     src.update(ROOT/"analyses"/n for n in (
         "run_pythia_induction_confirmation_v1.py","run_pythia_induction_workflows_v1.py",

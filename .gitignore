@@ -33,3 +33,7 @@ artifacts/
 
 .DS_Store
 Thumbs.db
+
+/paper/
+/output/
+/logs/

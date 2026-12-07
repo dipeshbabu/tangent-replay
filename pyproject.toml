@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "routing-aware-atos"
+name = "tangent-replay"
 version = "0.1.0"
-description = "Routing Aware Activation Transport Operators"
+description = "Compiling causal interventions for efficient circuit evaluation"
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.24",
@@ -33,6 +33,7 @@ test = [
 
 [tool.setuptools]
 package-dir = {"" = "src"}
+py-modules = ["routing_aware_atos"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

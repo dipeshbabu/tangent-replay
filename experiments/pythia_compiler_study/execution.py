@@ -270,18 +270,18 @@ def measured_cell(model, record, masks, mode, batch, reference, path, metadata):
 
 
 def source_manifest():
-    sources = [ROOT / "src/routing_aware_atos/pythia_compiler_v1.py"]
+    sources = [ROOT / "src/tangent_replay/pythia_compiler_v1.py"]
     sources += sorted((ROOT / "experiments/pythia_compiler_study").glob("*.py"))
-    shared = ROOT / "src/routing_aware_atos/pythia_shared_compiler_v1.py"
+    shared = ROOT / "src/tangent_replay/pythia_shared_compiler_v1.py"
     if shared.exists():
         sources.append(shared)
-    canonical = ROOT / "src/routing_aware_atos/pythia_canonical_compiler_v1.py"
+    canonical = ROOT / "src/tangent_replay/pythia_canonical_compiler_v1.py"
     if canonical.exists():
         sources.append(canonical)
-    packed = ROOT / "src/routing_aware_atos/pythia_packed_compiler_v1.py"
+    packed = ROOT / "src/tangent_replay/pythia_packed_compiler_v1.py"
     if packed.exists():
         sources.append(packed)
-    graph_operators = ROOT / "src/routing_aware_atos/pythia_graph_operators_v1.py"
+    graph_operators = ROOT / "src/tangent_replay/pythia_graph_operators_v1.py"
     if graph_operators.exists():
         sources.append(graph_operators)
     sources += [ROOT / name for name in (

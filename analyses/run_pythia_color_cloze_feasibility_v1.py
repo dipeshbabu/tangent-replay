@@ -24,7 +24,7 @@ if str(ROOT / "src") not in sys.path:
 INPUT_HOME = ROOT / "artifacts/pythia_compiler_study_v1/color_cloze_proposal_v1"
 DEFAULT_OUTPUT = ROOT / "outputs/pythia_color_cloze_feasibility_v1"
 MODELS = ("70m", "160m", "410m")
-OBSERVER = ROOT / "src/routing_aware_atos/pythia_native_cloze_observer_v1.py"
+OBSERVER = ROOT / "src/tangent_replay/pythia_native_cloze_observer_v1.py"
 
 
 def canonical(value):

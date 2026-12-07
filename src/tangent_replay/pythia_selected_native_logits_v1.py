@@ -17,12 +17,12 @@ import numpy as np
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTROLLER_SOURCE = "src/routing_aware_atos/pythia_conditional_bank_v3.py"
+CONTROLLER_SOURCE = "src/tangent_replay/pythia_conditional_bank_v3.py"
 BOUND_SOURCES = {
-    "src/routing_aware_atos/pythia_conditional_bank_v1.py": "bcdf58a6b3fa9edd2b3b5e5e792ac37fed4f7a2b9f666c8a6615c096720c6588",
+    "src/tangent_replay/pythia_conditional_bank_v1.py": "bcdf58a6b3fa9edd2b3b5e5e792ac37fed4f7a2b9f666c8a6615c096720c6588",
     CONTROLLER_SOURCE: "4d776a9f2cf2ddeb1745c44afb2a11ccb65ddb24b367d48adf1d74b5cf408404",
-    "src/routing_aware_atos/pythia_canonical_compiler_v1.py": "35641afccef135588b39bbfcc8d23b58126e6f8ad2c19dde685d82632d6656e0",
-    "src/routing_aware_atos/pythia_compiler_v1.py": "c12a837a0fd77e5a885de12db0006783cdd9764325a7158846c5d88d91531b7a",
+    "src/tangent_replay/pythia_canonical_compiler_v1.py": "35641afccef135588b39bbfcc8d23b58126e6f8ad2c19dde685d82632d6656e0",
+    "src/tangent_replay/pythia_compiler_v1.py": "c12a837a0fd77e5a885de12db0006783cdd9764325a7158846c5d88d91531b7a",
     "experiments/pythia_compiler_study/cuda_reference.py": "7f4871994c83ce68da260e4e2a77b55559eda1c72c7e4d261ce2007a876c0a01",
 }
 SNAPSHOT = "artifacts/pythia_selected_native_logits_v1/source_versions/" + BOUND_SOURCES[CONTROLLER_SOURCE] + ".py"

@@ -33,7 +33,7 @@ REQUIRED_VMM_METHODS = ("original_full_head", "materialized_page_zero_head", "vi
 DEPENDENCY_RECEIPT = HOME / "virtual_readout_prototype_v1/optional_dependency_receipt_v1.json"
 WHEEL_SHA256 = "07db8b89ac34ba4520b070f8de971f0266229fabe2443608ca91a8b93d572c09"
 SOURCES = ("analyses/qualify_pythia_virtual_readout_v1.py",
-           "src/routing_aware_atos/pythia_virtual_readout_v1.py",
+           "src/tangent_replay/pythia_virtual_readout_v1.py",
            "tests/test_pythia_virtual_readout_cpu_v1.py",
            "experiments/pythia_compiler_study/model.py",
            "analyses/audit_pythia_local_study_v1.py")

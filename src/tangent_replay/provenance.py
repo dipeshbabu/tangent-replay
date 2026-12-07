@@ -27,8 +27,8 @@ def collection_implementation_sha256() -> str:
     return _implementation_sha256(
         (
             "scripts/collect_hf_activations.py",
-            "src/routing_aware_atos/data/activation_store.py",
-            "src/routing_aware_atos/data/slimpajama.py",
+            "src/tangent_replay/data/activation_store.py",
+            "src/tangent_replay/data/slimpajama.py",
         )
     )
 
@@ -37,9 +37,9 @@ def feature_selection_implementation_sha256() -> str:
     return _implementation_sha256(
         (
             "scripts/select_sae_features.py",
-            "src/routing_aware_atos/activation_loader.py",
-            "src/routing_aware_atos/sae/encoding.py",
-            "src/routing_aware_atos/sae/feature_selection.py",
+            "src/tangent_replay/activation_loader.py",
+            "src/tangent_replay/sae/encoding.py",
+            "src/tangent_replay/sae/feature_selection.py",
         )
     )
 
@@ -48,15 +48,15 @@ def predictive_implementation_sha256() -> str:
     return _implementation_sha256(
         (
             "scripts/run_real_experiments.py",
-            "src/routing_aware_atos/activation_loader.py",
-            "src/routing_aware_atos/evaluation/causal_restore.py",
-            "src/routing_aware_atos/evaluation/statistics.py",
-            "src/routing_aware_atos/evaluation/transport_efficiency.py",
-            "src/routing_aware_atos/models/routed_transport_operator.py",
-            "src/routing_aware_atos/models/transport_operator.py",
-            "src/routing_aware_atos/routed_dataset.py",
-            "src/routing_aware_atos/routing_policies.py",
-            "src/routing_aware_atos/sae/feature_metrics.py",
+            "src/tangent_replay/activation_loader.py",
+            "src/tangent_replay/evaluation/causal_restore.py",
+            "src/tangent_replay/evaluation/statistics.py",
+            "src/tangent_replay/evaluation/transport_efficiency.py",
+            "src/tangent_replay/models/routed_transport_operator.py",
+            "src/tangent_replay/models/transport_operator.py",
+            "src/tangent_replay/routed_dataset.py",
+            "src/tangent_replay/routing_policies.py",
+            "src/tangent_replay/sae/feature_metrics.py",
         )
     )
 
@@ -65,12 +65,12 @@ def live_causal_implementation_sha256() -> str:
     return _implementation_sha256(
         (
             "scripts/run_live_causal_restore.py",
-            "src/routing_aware_atos/activation_loader.py",
-            "src/routing_aware_atos/causal_eval/hooks.py",
-            "src/routing_aware_atos/causal_eval/live_restore.py",
-            "src/routing_aware_atos/models/transport_operator.py",
-            "src/routing_aware_atos/routed_dataset.py",
-            "src/routing_aware_atos/routing_policies.py",
+            "src/tangent_replay/activation_loader.py",
+            "src/tangent_replay/causal_eval/hooks.py",
+            "src/tangent_replay/causal_eval/live_restore.py",
+            "src/tangent_replay/models/transport_operator.py",
+            "src/tangent_replay/routed_dataset.py",
+            "src/tangent_replay/routing_policies.py",
         )
     )
 
