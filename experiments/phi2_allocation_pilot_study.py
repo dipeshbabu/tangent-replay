@@ -13,9 +13,10 @@ import time
 import numpy as np
 import torch
 
+from experiments import phi2_allocation_pilot_protocol as protocol
 from experiments.phi2_allocation_pilot_protocol import (
-    ARMS, BATCH_MASKS, BATCH_PROMPTS, BATCHES, CAPS, CHUNK, DENSITY, DISCOVERY, GRID, HELDOUT, RANKINGS,
-    SKIP_DENSITIES, TEMPLATES, affordable, attention_skipped, choose, compare_batched, masks_needed,
+    ARMS, BATCH_MASKS, BATCH_PROMPTS, BATCHES, CAPS, CHUNK, DENSITY, DISCOVERY, GRID, GROUPS_PER_TEMPLATE,
+    HELDOUT, RANKINGS, SKIP_DENSITIES, TEMPLATES, affordable, attention_skipped, choose, compare_batched, masks_needed,
 )
 from experiments.phi2_budget_study import NNsightReplay, literal_for, targets_for
 from experiments.phi_compiler_study import (
@@ -136,11 +137,12 @@ def run_group(model, group, replay, nnsight, batched):
         setups.append(setup)
         speeds.append(speed)
     # Two chunks give NNsight one timed chunk that is free of graph capture.
-    control, _, control_setup, control_speed = score_prompt(
-        model, group["discovery"][0], [banks[0][:2 * CHUNK]], nnsight)
-    backend = equality(torch.from_numpy(values[0, 0, :2 * CHUNK]), torch.from_numpy(control[0]))
+    controls = [score_prompt(model, record, [banks[0][:2 * CHUNK]], nnsight) for record in group["discovery"][:2]]
+    backend = equality(torch.from_numpy(values[0, :2, :2 * CHUNK]),
+                       torch.from_numpy(np.stack([run[0][0] for run in controls])))
     timing = {"replay": {"setup": float(np.mean(setups)), "mask": float(np.mean(speeds))},
-              "nnsight": {"setup": control_setup, "mask": control_speed}}
+              "nnsight": {"setup": float(np.mean([run[2] for run in controls])),
+                          "mask": float(np.mean([run[3] for run in controls]))}}
     batches = measure_batches(model, group, banks[0], values[0], targets, batched)
     heads = model.config.num_attention_heads
     skipped = {f"{d:.2f}": attention_skipped(make_bank(len(ranks[2]), d, 1024, seed, ranks[2]), heads)
@@ -185,7 +187,8 @@ def main():
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--inputs", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True, help="Finished groups here are kept, so a run can resume.")
-    parser.add_argument("--groups", type=int, default=TEMPLATES, help="Run only the first N groups.")
+    parser.add_argument("--groups", type=int, default=TEMPLATES * GROUPS_PER_TEMPLATE,
+                        help="Run only the first N groups. The first 10 cover every template once.")
     args = parser.parse_args()
     from nnsight import NNsight
     from transformers import AutoModelForCausalLM
@@ -200,7 +203,8 @@ def main():
     torch.backends.cudnn.allow_tf32 = False
     torch.set_float32_matmul_precision("highest")
     args.output.mkdir(parents=True, exist_ok=True)
-    choices = {"inputs_sha256": digest(args.inputs), "driver_sha256": digest(__file__), "caps": {
+    choices = {"inputs_sha256": digest(args.inputs), "driver_sha256": digest(__file__),
+               "protocol_sha256": digest(protocol.__file__), "caps": {
         str(k): v for k, v in CAPS.items()}, "density": DENSITY, "torch": torch.__version__}
     saved = args.output / "choices.json"
     if saved.exists() and json.loads(saved.read_bytes()) != choices:

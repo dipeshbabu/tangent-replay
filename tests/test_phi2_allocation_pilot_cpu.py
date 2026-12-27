@@ -14,7 +14,7 @@ from tangent_replay.pythia_packed_compiler_v1 import evaluate_packed
 
 
 def test_prompts_score_only_the_splits_that_include_them():
-    assert [protocol.masks_needed(i) for i in range(8)] == [2560, 2560, 1280, 1280, 640, 640, 640, 640]
+    assert [protocol.masks_needed(i) for i in range(8)] == [4096, 4096, 2048, 2048, 1024, 1024, 1024, 1024]
 
 
 def test_setup_makes_extra_prompts_cost_more_than_a_proportional_cut():
@@ -22,7 +22,7 @@ def test_setup_makes_extra_prompts_cost_more_than_a_proportional_cut():
     eight, _ = protocol.affordable(8, 2.0, 5.0, 0.05)
     assert (two, eight) == (672, 96)
     assert protocol.affordable(8, 2.0, 20.0, 0.05) == (0, False)
-    assert protocol.affordable(2, 0.0, 0.0, 1e-4) == (2560, True)
+    assert protocol.affordable(2, 0.0, 0.0, 1e-4) == (4096, True)
 
 
 def test_more_prompts_can_change_the_choice_and_missing_scores_fail():
@@ -91,7 +91,7 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
         ids = rng.integers(1, 100, 9).tolist()
         records.append({"input_ids": ids, "donor_input_ids": ids[:5] + [ids[5] + 1] + ids[6:], "labels": [4, 15]})
     for number in range(2):
-        group = {"group": number, "template": "t", "discovery": records[:8], "heldout": records[8:]}
+        group = {"group": number, "template": f"t{number}", "discovery": records[:8], "heldout": records[8:]}
         with torch.no_grad():
             summary, arrays = study.run_group(model, group, cpu_replay, cpu_control, {8: cpu_control})
         assert summary["qualified"], summary["native_error"]
@@ -107,9 +107,34 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
     json.dumps(result)
     assert result["batched_nnsight"]["8"]["groups_with_same_choice"] == 2
     assert 0 <= result["attention_skipped"]["0.20"] <= 1
-    assert result["groups"] == result["qualified_groups"] == 2
+    assert result["groups"] == 2 and not result["excluded_groups"]
+    # The tiny caps bind, so the summary must not give a verdict.
+    assert result["primary_capped_groups"] == [0, 1] and result["worth_confirming"] is None
     # At these caps both arms afford every mask, so they must pick the same circuits.
     assert all(row["mean"] == 0 for row in result["same_split_replay_minus_nnsight"].values())
+
+
+def saved_group(number, gain, qualified=True, capped=False):
+    picks = [{"kind": kind, "ranking": r, "prompts": k, "masks": 32, "capped": capped, "index": 0,
+              "circuit": int(kind == "replay" and (r, k) == (8, 8))}
+             for kind in protocol.ARMS for r in protocol.RANKINGS for k in protocol.CAPS]
+    outcome = np.array([[0.5], [0.5 + gain]])
+    speed = {"setup": 1.0, "mask": 0.01}
+    summary = {"group": number, "template": f"t{number % 2}", "qualified": qualified, "picks": picks,
+               "timing": {arm: speed for arm in protocol.ARMS}, "batched_nnsight": {}, "attention_skipped": {}}
+    return summary, {"agree": outcome, "correct": outcome, "log_prob": outcome, "full_correct": np.ones(1)}
+
+
+def test_verdict_uses_only_sound_groups():
+    good = [saved_group(i, 0.05) for i in range(4)]
+    assert summarize(good)["worth_confirming"] is True
+    assert summarize([saved_group(i, 0.01) for i in range(4)])["worth_confirming"] is False
+    failed = summarize(good + [saved_group(4, -0.5, qualified=False)])
+    assert failed["excluded_groups"] == [4] and failed["worth_confirming"] is None
+    assert failed["primary_replay_8_prompts_minus_2"]["mean"] == pytest.approx(0.05)
+    assert summarize(good[:3] + [saved_group(3, 0.05, capped=True)])["worth_confirming"] is None
+    with pytest.raises(ValueError):
+        summarize([saved_group(0, 0.05, qualified=False)])
 
 
 def test_interval_covers_the_paired_mean():

@@ -19,19 +19,22 @@ DENSITY = 0.20
 DEADLINE = 90.0
 RESERVE = 8.0  # Matches the validation reserve in phi2_budget_study.
 TEMPLATES = 10
+GROUPS_PER_TEMPLATE = 2
 DISCOVERY = 8
 HELDOUT = 32
 CHUNK = 128
 # Masks scored for a split that uses this many discovery prompts. Splits are
-# nested, so prompt i needs scores only for the splits that include it.
-CAPS = {1: 2560, 2: 2560, 4: 1280, 8: 640}
+# nested, so prompt i needs scores only for the splits that include it. The caps
+# leave room above the roughly 3,000 two-prompt masks Replay should afford. A cap
+# that binds would hold back one split and bias the comparison.
+CAPS = {1: 4096, 2: 4096, 4: 2048, 8: 1024}
 RANKINGS = (2, 8)  # Discovery prompts used to rank components.
-GRID = (1, 40, 80, 160, 320, 640, 1280, 2560)
+GRID = (1, 32, 64, 128, 256, 512, 1024, 2048, 4096)
 ARMS = ("nnsight", "replay")
 STEP = 32
 BATCHES = (8, 32, 128)  # Batched NNsight sizes. Each must divide CHUNK.
 BATCH_PROMPTS = 2
-BATCH_MASKS = 1280
+BATCH_MASKS = 1024
 SKIP_DENSITIES = (0.10, 0.20)  # The two densities reported in the paper.
 
 
@@ -97,7 +100,8 @@ def prepare(tokenizer_path, prior_paths=()):
         buckets[raw[row["source_row"]]["template"]].append(row)
     if len(buckets) != TEMPLATES:
         raise ValueError(f"Expected {TEMPLATES} training templates, found {len(buckets)}.")
-    groups = []
+    indexed = {}
+    size = DISCOVERY + HELDOUT
     for template in sorted(buckets, key=lambda key: seed_for("phi2-allocation-template-v1", key)):
         chosen = []
         for row in sorted(buckets[template], key=lambda r: seed_for("phi2-allocation-input-v1", r["identity"])):
@@ -106,12 +110,17 @@ def prepare(tokenizer_path, prior_paths=()):
                 continue
             chosen.append(record)
             seen.update(signatures(record))
-            if len(chosen) == DISCOVERY + HELDOUT:
+            if len(chosen) == GROUPS_PER_TEMPLATE * size:
                 break
-        if len(chosen) != DISCOVERY + HELDOUT:
+        if len(chosen) != GROUPS_PER_TEMPLATE * size:
             raise ValueError(f"Insufficient unused records for template {template!r}.")
-        groups.append({"group": len(groups), "template": template,
-                       "discovery": chosen[:DISCOVERY], "heldout": chosen[DISCOVERY:]})
+        indexed[template] = [chosen[i:i + size] for i in range(0, len(chosen), size)]
+    # The first pass covers every template once, so a shorter run stays balanced.
+    groups = []
+    for replica in range(GROUPS_PER_TEMPLATE):
+        for template, rows in indexed.items():
+            groups.append({"group": len(groups), "template": template, "replica": replica,
+                           "discovery": rows[replica][:DISCOVERY], "heldout": rows[replica][DISCOVERY:]})
     return {
         "model": "microsoft/phi-2", "revision": "810d367871c1d460086d9f82db8696f2e0a0fcd0",
         "task": "MIB IOI", "split": "train", "purpose": "exploratory pilot",

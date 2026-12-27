@@ -40,7 +40,7 @@ uv run --no-sync python -m analyses.phi2_independent_audit --help
 
 This exploratory study asks whether a 90-second Phi-2 search does better with more masks or with more discovery prompts. It uses only the public IOI training split. Later studies must pass its assignment as an excluded input. It also times batched NNsight, checks whether batching changes the chosen circuit, and counts how much attention Replay really skips.
 
-Download the pinned data and model, assign prompts, then run one group on an RTX 3090 before the rest. Finished groups are kept, so repeating the last command without `--groups` resumes the run.
+Download the pinned data and model, assign prompts, then run one group on an RTX 3090 before the rest. Finished groups are kept, so repeating the study command without `--groups` resumes the run. The first 10 of the 20 groups cover every template once.
 
 ```sh
 uv pip install "huggingface_hub[cli]"

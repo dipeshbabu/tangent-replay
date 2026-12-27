@@ -24,19 +24,19 @@ def load(folder):
     return groups
 
 
-def per_group(groups, metric, **wanted):
-    """Return each group's held-out mean for one pick, or None if any group lacks it."""
-    values = []
+def per_template(groups, metric, **wanted):
+    """Return each template's held-out mean for one pick, or None if any group lacks it."""
+    values = {}
     for summary, arrays in groups:
         pick = next((p for p in summary["picks"] if all(p[k] == v for k, v in wanted.items())), None)
         if pick is None or pick["index"] is None:
             return None
-        values.append(arrays[metric][pick["circuit"]].mean())
-    return np.asarray(values)
+        values.setdefault(summary["template"], []).append(arrays[metric][pick["circuit"]].mean())
+    return np.asarray([np.mean(values[template]) for template in sorted(values)])
 
 
 def compare(first, second):
-    """Return the mean paired difference with a 95% bootstrap interval over groups."""
+    """Return the mean paired difference with a 95% bootstrap interval over templates."""
     if first is None or second is None:
         return None
     difference = first - second
@@ -61,12 +61,22 @@ def summarize_batches(summaries):
 
 
 def summarize(groups):
+    """Summarize groups that passed the numerical checks.
+
+    ``worth_confirming`` stays None when a group failed those checks or when a
+    scoring cap, not the deadline, limited either split in the primary contrast.
+    """
+    excluded = [s["group"] for s, _ in groups if not s["qualified"]]
+    groups = [(s, arrays) for s, arrays in groups if s["qualified"]]
+    if not groups:
+        raise ValueError("No group passed the numerical checks.")
+
     def mean(metric, **wanted):
-        values = per_group(groups, metric, **wanted)
+        values = per_template(groups, metric, **wanted)
         return None if values is None else float(values.mean())
 
     def agree(kind, ranking, prompts, **more):
-        return per_group(groups, "agree", kind=kind, ranking=ranking, prompts=prompts, **more)
+        return per_template(groups, "agree", kind=kind, ranking=ranking, prompts=prompts, **more)
 
     splits = []
     for kind in ARMS:
@@ -81,11 +91,13 @@ def summarize(groups):
             for r in RANKINGS for k, cap in CAPS.items() for n in GRID if n <= cap]
     summaries = [s for s, _ in groups]
     primary = compare(agree("replay", 8, 8), agree("replay", 2, 2))
+    capped = sorted({s["group"] for s in summaries for p in s["picks"]
+                     if p["kind"] == "replay" and (p["ranking"], p["prompts"]) in ((2, 2), (8, 8)) and p["capped"]})
     return {
-        "groups": len(groups), "qualified_groups": sum(s["qualified"] for s, _ in groups),
+        "groups": len(groups), "excluded_groups": excluded, "primary_capped_groups": capped,
         "full_model_accuracy": float(np.mean([a["full_correct"].mean() for _, a in groups])),
         "primary_replay_8_prompts_minus_2": primary,
-        "worth_confirming": bool(primary and primary["mean"] >= WORTHWHILE_GAIN),
+        "worth_confirming": None if excluded or capped or primary is None else primary["mean"] >= WORTHWHILE_GAIN,
         "same_split_replay_minus_nnsight": {
             f"rank{r}_prompts{k}": compare(agree("replay", r, k), agree("nnsight", r, k))
             for r in RANKINGS for k in CAPS},
