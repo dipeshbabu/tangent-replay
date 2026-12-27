@@ -6,6 +6,7 @@ import pytest
 import torch
 from transformers import PhiConfig, PhiForCausalLM
 
+from analyses import phi2_allocation_pilot_summary as summary_module
 from analyses.phi2_allocation_pilot_summary import compare, load, summarize
 from experiments import phi2_allocation_pilot_protocol as protocol
 from experiments import phi2_allocation_pilot_study as study
@@ -17,12 +18,60 @@ def test_prompts_score_only_the_splits_that_include_them():
     assert [protocol.masks_needed(i) for i in range(8)] == [4096, 4096, 2048, 2048, 1024, 1024, 1024, 1024]
 
 
-def test_setup_makes_extra_prompts_cost_more_than_a_proportional_cut():
-    two, _ = protocol.affordable(2, 2.0, 5.0, 0.05)
-    eight, _ = protocol.affordable(8, 2.0, 5.0, 0.05)
-    assert (two, eight) == (672, 96)
-    assert protocol.affordable(8, 2.0, 20.0, 0.05) == (0, False)
-    assert protocol.affordable(2, 0.0, 0.0, 1e-4) == (4096, True)
+def test_estimate_follows_the_timed_admission_rule():
+    # The first chunk ends at 16 s. Later ones start while elapsed + 8 + 1.35 * 3.4 <= 90.
+    assert protocol.affordable(2, 10.0, 6.0, 3.4) == (20 * protocol.CHUNK, False)
+    assert protocol.affordable(2, 80.0, 6.0, 3.4) == (0, False)
+    assert protocol.affordable(8, 10.0, 0.1, 0.1) == (protocol.CAPS[8], True)
+
+
+def test_each_ranking_is_charged_its_own_chunk_times():
+    prompt = [[9.0, 1.0, 3.0, 50.0], [2.0, 4.0, 6.0, 50.0]]
+    # Both searches pay for capture once. Chunks past the shared timing prefix are ignored.
+    assert protocol.search_seconds([prompt, prompt], 0) == (18.0, 4.0)
+    assert protocol.search_seconds([prompt, prompt], 1) == (18.0, 10.0)
+
+
+def test_failed_groups_are_named_and_kept(tmp_path):
+    for number, qualified in enumerate((True, False)):
+        (tmp_path / f"group-{number:02d}.json").write_text(json.dumps({"qualified": qualified}))
+    assert study.failed_groups(tmp_path) == ["group-01"]
+
+
+def fake_assignment():
+    count = iter(range(1, 10**6))
+    def record():
+        return {"input_ids": [next(count)], "donor_input_ids": [next(count)]}
+    return {"groups": [{"group": i, "template": f"t{i % 10}", "discovery": [record() for _ in range(8)],
+                        "heldout": [record() for _ in range(32)]} for i in range(20)]}
+
+
+def test_assignment_refuses_overlap_repeats_and_missing_groups(tmp_path):
+    spec, prior = fake_assignment(), tmp_path / "prior.json"
+    prior.write_text(json.dumps({"study": [{"input_ids": [10**7], "donor_input_ids": [10**7 + 1]}]}))
+    protocol.check_assignment(spec, [prior])
+    with pytest.raises(ValueError, match="required"):
+        protocol.check_assignment(spec, [])
+    with pytest.raises(ValueError, match="two groups"):
+        protocol.check_assignment({"groups": spec["groups"][:19]}, [prior])
+    # A donor reused as an earlier recipient still counts.
+    reused = spec["groups"][3]["heldout"][5]["donor_input_ids"]
+    prior.write_text(json.dumps({"study": [{"input_ids": reused, "donor_input_ids": [10**7]}]}))
+    with pytest.raises(ValueError, match="repeats 1 token"):
+        protocol.check_assignment(spec, [prior])
+    prior.write_text(json.dumps({"study": []}))
+    with pytest.raises(ValueError, match="no earlier prompts"):
+        protocol.check_assignment(spec, [prior])
+    spec["groups"][0]["heldout"][0] = spec["groups"][1]["discovery"][0]
+    with pytest.raises(ValueError, match="repeats a prompt"):
+        protocol.check_assignment(spec, [prior])
+
+
+def test_unreleased_memory_fails_the_group():
+    limit = study.RESTORATION_ALLOWANCE
+    assert study.finish_group({"qualified": True}, 1.0, limit)["qualified"]
+    assert not study.finish_group({"qualified": True}, 1.0, limit + 1)["qualified"]
+    assert not study.finish_group({"qualified": False}, 1.0, 0)["qualified"]
 
 
 def test_more_prompts_can_change_the_choice_and_missing_scores_fail():
@@ -77,9 +126,14 @@ def cpu_control(ctx):
 
 
 def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
-    for prompts, cap in {1: 64, 2: 64, 4: 32, 8: 16}.items():
+    for prompts, cap in {1: 64, 2: 64, 4: 48, 8: 48}.items():
         monkeypatch.setitem(protocol.CAPS, prompts, cap)
+    for module in (protocol, study, summary_module):
+        monkeypatch.setattr(module, "CHUNK", 16)
+    for module in (protocol, study, summary_module):
+        monkeypatch.setattr(module, "TIMING_MASKS", 48)
     monkeypatch.setattr(study, "BATCH_MASKS", 64)
+    monkeypatch.setattr(summary_module, "COMMON_MASKS", 32)
     monkeypatch.setattr(study, "SKIP_DENSITIES", (0.20,))
     torch.manual_seed(1217)
     model = ParallelPhi(PhiForCausalLM(PhiConfig(
@@ -96,7 +150,9 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
             summary, arrays = study.run_group(model, group, cpu_replay, cpu_control, {8: cpu_control})
         assert summary["qualified"], summary["native_error"]
         # Scores exist exactly where some split needs them.
-        assert np.isfinite(arrays["values"]).sum(axis=2).tolist() == [[64, 64, 32, 32, 16, 16, 16, 16]] * 2
+        assert np.isfinite(arrays["values"]).sum(axis=2).tolist() == [[64, 64, 48, 48, 48, 48, 48, 48]] * 2
+        assert np.shape(summary["chunk_seconds"]["nnsight"]) == (8, 2, 3)
+        assert arrays["batched_8"].shape == (2, 64)
         for pick in summary["picks"]:
             bank = protocol.RANKINGS.index(pick["ranking"])
             assert np.array_equal(arrays["circuits"][pick["circuit"]], arrays["banks"][bank][pick["index"]])
@@ -112,33 +168,56 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
     assert result["primary_capped_groups"] == [0, 1] and result["worth_confirming"] is None
     # At these caps both arms afford every mask, so they must pick the same circuits.
     assert all(row["mean"] == 0 for row in result["same_split_replay_minus_nnsight"].values())
+    # Saved batched scores that no longer match the report are rejected.
+    arrays["batched_8"] = arrays["batched_8"] + 1
+    np.savez_compressed(tmp_path / "group-01.npz", **arrays)
+    with pytest.raises(ValueError, match="differs from its saved scores"):
+        load(tmp_path)
 
 
 def saved_group(number, gain, qualified=True, capped=False):
-    picks = [{"kind": kind, "ranking": r, "prompts": k, "masks": 32, "capped": capped, "index": 0,
-              "circuit": int(kind == "replay" and (r, k) == (8, 8))}
-             for kind in protocol.ARMS for r in protocol.RANKINGS for k in protocol.CAPS]
+    arm_picks = [{"kind": kind, "ranking": r, "prompts": k, "masks": 128, "capped": capped, "index": 0,
+                  "circuit": int(kind == "replay" and (r, k) == (8, 8))}
+                 for kind in protocol.ARMS for r in protocol.RANKINGS for k in protocol.CAPS]
+    grid_picks = [{"kind": "grid", "ranking": r, "prompts": k, "masks": protocol.COMMON_MASKS, "index": 0,
+                   "circuit": int(r == 8)} for r in protocol.RANKINGS for k in protocol.CAPS]
     outcome = np.array([[0.5], [0.5 + gain]])
-    speed = {"setup": 1.0, "mask": 0.01}
-    summary = {"group": number, "template": f"t{number % 2}", "qualified": qualified, "picks": picks,
-               "timing": {arm: speed for arm in protocol.ARMS}, "batched_nnsight": {}, "attention_skipped": {}}
+    summary = {"group": number, "template": f"t{number % 10}", "qualified": qualified, "picks": arm_picks + grid_picks,
+               "chunk_seconds": {arm: [[[1.0, 1.0, 1.0]] * 2] for arm in protocol.ARMS},
+               "batched_nnsight": {}, "attention_skipped": {}}
     return summary, {"agree": outcome, "correct": outcome, "log_prob": outcome, "full_correct": np.ones(1)}
 
 
-def test_verdict_uses_only_sound_groups():
-    good = [saved_group(i, 0.05) for i in range(4)]
-    assert summarize(good)["worth_confirming"] is True
-    assert summarize([saved_group(i, 0.01) for i in range(4)])["worth_confirming"] is False
-    failed = summarize(good + [saved_group(4, -0.5, qualified=False)])
-    assert failed["excluded_groups"] == [4] and failed["worth_confirming"] is None
+def test_verdict_needs_every_group_sound():
+    good = [saved_group(i, 0.05) for i in range(20)]
+    result = summarize(good)
+    assert result["complete"] and result["worth_confirming"] is True
+    assert summarize([saved_group(i, 0.01) for i in range(20)])["worth_confirming"] is False
+    # One missing group, a smoke run and a one-per-template run are all descriptive.
+    for partial in (good[:19], good[:1], good[:10]):
+        assert not summarize(partial)["complete"] and summarize(partial)["worth_confirming"] is None
+    failed = summarize(good[:19] + [saved_group(19, -0.5, qualified=False)])
+    assert failed["excluded_groups"] == [19] and failed["worth_confirming"] is None
     assert failed["primary_replay_8_prompts_minus_2"]["mean"] == pytest.approx(0.05)
-    assert summarize(good[:3] + [saved_group(3, 0.05, capped=True)])["worth_confirming"] is None
-    with pytest.raises(ValueError):
-        summarize([saved_group(0, 0.05, qualified=False)])
+    assert summarize(good[:19] + [saved_group(19, 0.05, capped=True)])["worth_confirming"] is None
+    with pytest.raises(ValueError, match="more than once"):
+        summarize(good[:19] + [good[0]])
+
+
+def test_one_template_driving_the_gain_is_visible():
+    groups = [saved_group(i, 0.5 if i % 10 == 3 else 0.0) for i in range(20)]
+    changes = summarize(groups)["primary_replay_8_prompts_minus_2"]["by_template"]
+    assert changes["t3"] == pytest.approx(0.5) and sum(map(bool, changes.values())) == 1
+
+
+def test_ranking_and_scoring_use_the_same_mask_count():
+    result = summarize([saved_group(i, 0.05) for i in range(20)])
+    assert result["better_ranking_only_at_512_masks"]["mean"] == pytest.approx(0.05)
+    assert result["better_scoring_only_at_512_masks"]["mean"] == 0
 
 
 def test_interval_covers_the_paired_mean():
-    result = compare(np.array([0.9, 0.8, 0.7]), np.array([0.8, 0.8, 0.5]))
+    result = compare(dict(a=0.9, b=0.8, c=0.7), dict(a=0.8, b=0.8, c=0.5))
     assert result["mean"] == pytest.approx(0.1)
     assert result["low"] <= result["mean"] <= result["high"]
-    assert compare(None, np.ones(3)) is None
+    assert compare(None, {"a": 1.0}) is None

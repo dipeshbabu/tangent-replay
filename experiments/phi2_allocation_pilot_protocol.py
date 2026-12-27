@@ -5,7 +5,7 @@ more discovery prompts. It is exploratory. Any confirmation needs fresh prompts,
 which must exclude this assignment.
 """
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
@@ -17,7 +17,10 @@ from experiments.pythia_compiler_study.inputs import digest, seed_for, task_pool
 
 DENSITY = 0.20
 DEADLINE = 90.0
-RESERVE = 8.0  # Matches the validation reserve in phi2_budget_study.
+# These three match the admission rule in phi2_budget_study.
+RESERVE = 8.0
+FIRST_ESTIMATE = 8.0
+ADMISSION_MARGIN = 1.35
 TEMPLATES = 10
 GROUPS_PER_TEMPLATE = 2
 DISCOVERY = 8
@@ -31,7 +34,8 @@ CAPS = {1: 4096, 2: 4096, 4: 2048, 8: 1024}
 RANKINGS = (2, 8)  # Discovery prompts used to rank components.
 GRID = (1, 32, 64, 128, 256, 512, 1024, 2048, 4096)
 ARMS = ("nnsight", "replay")
-STEP = 32
+TIMING_MASKS = 3 * CHUNK  # Both methods are timed on this prefix of each bank, on every prompt.
+COMMON_MASKS = 512  # Mask count for comparing ranking and scoring on their own.
 BATCHES = (8, 32, 128)  # Batched NNsight sizes. Each must divide CHUNK.
 BATCH_PROMPTS = 2
 BATCH_MASKS = 1024
@@ -43,15 +47,31 @@ def masks_needed(prompt):
     return max(cap for prompts, cap in CAPS.items() if prompts > prompt)
 
 
-def affordable(prompts, rank_seconds, setup_seconds, mask_seconds):
-    """Return the masks that fit the deadline, and whether the scored cap bound it.
+def affordable(prompts, fixed_seconds, first_chunk, later_chunk):
+    """Estimate the masks a timed search would admit, and whether the scored cap bound it.
 
-    Every prompt pays its own setup. More prompts therefore cost more than a
-    proportional cut in masks.
+    This follows the admission rule in ``phi2_budget_study.budget_search``. Fixed
+    time covers ranking, bank construction and per-prompt preparation. Chunk times
+    cover all prompts. The first chunk also captures the CUDA graphs.
     """
-    remaining = DEADLINE - RESERVE - rank_seconds - prompts * setup_seconds
-    count = int(max(0.0, remaining) / (prompts * mask_seconds)) // STEP * STEP
-    return min(count, CAPS[prompts]), count > CAPS[prompts]
+    elapsed, estimate, count = fixed_seconds, FIRST_ESTIMATE, 0
+    while elapsed + RESERVE + ADMISSION_MARGIN * estimate <= DEADLINE:
+        if count == CAPS[prompts]:
+            return count, True
+        estimate = later_chunk if count else first_chunk
+        elapsed += estimate
+        count += CHUNK
+    return count, False
+
+
+def search_seconds(chunks, bank):
+    """Return the first and later chunk times of one search, summed over prompts.
+
+    ``chunks`` holds each prompt's times by bank. Only the first bank's first chunk
+    captures graphs, so it stands in for the first chunk of either search.
+    """
+    later = [np.mean(prompt[bank][1:TIMING_MASKS // CHUNK]) for prompt in chunks]
+    return float(sum(prompt[0][0] for prompt in chunks)), float(sum(later))
 
 
 def choose(values, targets, prompts, count):
@@ -86,7 +106,35 @@ def compare_batched(batched, exact, targets):
             "exact_winner_rank": int(np.flatnonzero(np.argsort(loss, kind="stable") == winner)[0])}
 
 
-def prepare(tokenizer_path, prior_paths=()):
+def check_assignment(spec, prior_paths):
+    """Refuse an incomplete assignment or one that repeats any earlier prompt."""
+    groups = spec["groups"]
+    if [group["group"] for group in groups] != list(range(TEMPLATES * GROUPS_PER_TEMPLATE)) or not balanced(
+            group["template"] for group in groups):
+        raise ValueError("The assignment needs two groups for each of the ten templates.")
+    if any((len(group["discovery"]), len(group["heldout"])) != (DISCOVERY, HELDOUT) for group in groups):
+        raise ValueError("The assignment has the wrong number of prompts.")
+    assigned = [key for group in groups for record in group["discovery"] + group["heldout"]
+                for key in signatures(record)]
+    if len(set(assigned)) != 2 * len(groups) * (DISCOVERY + HELDOUT):
+        raise ValueError("The assignment repeats a prompt.")
+    if not prior_paths:
+        raise ValueError("The earlier assignments are required to check for overlap.")
+    for path in prior_paths:
+        prior = set(prior_signatures(load_prior(path)))
+        if not prior:
+            raise ValueError(f"{path} contains no earlier prompts.")
+        overlap = len(prior.intersection(assigned))
+        if overlap:
+            raise ValueError(f"The assignment repeats {overlap} token sequences from {path}.")
+
+
+def balanced(templates):
+    counts = Counter(templates)
+    return len(counts) == TEMPLATES and set(counts.values()) == {GROUPS_PER_TEMPLATE}
+
+
+def prepare(tokenizer_path, prior_paths):
     from tokenizers import Tokenizer
 
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
@@ -125,7 +173,7 @@ def prepare(tokenizer_path, prior_paths=()):
         "model": "microsoft/phi-2", "revision": "810d367871c1d460086d9f82db8696f2e0a0fcd0",
         "task": "MIB IOI", "split": "train", "purpose": "exploratory pilot",
         "tokenizer_sha256": digest(tokenizer_path), "source_sha256": digest(source),
-        "prior_assignments": {path.as_posix(): digest(path) for path in prior_paths},
+        "prior_assignments": {digest(path): path.name for path in prior_paths},
         "assignment_uses_model_outputs": False, "groups": groups,
     }
 
@@ -134,9 +182,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tokenizer", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--exclude", type=Path, nargs="*", default=[], help="Earlier assignments whose prompts to skip.")
+    parser.add_argument("--exclude", type=Path, nargs="+", required=True,
+                        help="Earlier assignments, as JSON or ZIP, whose prompts to skip.")
     args = parser.parse_args()
     assignment = prepare(args.tokenizer, args.exclude)
+    check_assignment(assignment, args.exclude)
     with args.output.open("x", encoding="utf-8") as stream:
         json.dump(assignment, stream, indent=2, sort_keys=True)
         stream.write("\n")

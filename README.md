@@ -38,9 +38,9 @@ uv run --no-sync python -m analyses.phi2_independent_audit --help
 
 ## Discovery-allocation pilot
 
-This exploratory study asks whether a 90-second Phi-2 search does better with more masks or with more discovery prompts. It uses only the public IOI training split. Later studies must pass its assignment as an excluded input. It also times batched NNsight, checks whether batching changes the chosen circuit, and counts how much attention Replay really skips.
+This exploratory study asks whether a 90-second Phi-2 search does better with more masks or with more discovery prompts. It uses only the public IOI training split and skips every prompt from the earlier Phi-2 studies. Later studies must exclude its assignment too. The 90-second mask counts are estimates from measured chunk times, not timed searches. It also times batched NNsight, checks whether batching changes the chosen circuit, and counts how much attention Replay really skips.
 
-Download the pinned data and model, assign prompts, then run one group on an RTX 3090 before the rest. Finished groups are kept, so repeating the study command without `--groups` resumes the run. The first 10 of the 20 groups cover every template once.
+Download the pinned data, the model and the [earlier assignments](https://github.com/user-attachments/files/36901199/phi2-assignments-and-audits.zip). Assign prompts, then run one group on an RTX 3090 before the rest. The driver stops if any assigned prompt appears in the earlier studies. Finished groups are kept, so repeating the study command without `--groups` resumes the run. A group that fails a check is also kept and named at the end. Record the cause and move its files elsewhere before running it again. The summary is descriptive until all 20 groups, two per template, pass the numerical and memory checks.
 
 ```sh
 uv pip install "huggingface_hub[cli]"
@@ -48,8 +48,9 @@ huggingface-cli download mib-bench/ioi train.json --repo-type dataset --revision
 mkdir -p artifacts/finite_change/circuit_completion/resources
 cp artifacts/ioi/train.json artifacts/finite_change/circuit_completion/resources/ioi_train.json
 huggingface-cli download microsoft/phi-2 --revision 810d367871c1d460086d9f82db8696f2e0a0fcd0 --local-dir artifacts/phi-2
+curl -L -o artifacts/phi2-assignments-and-audits.zip https://github.com/user-attachments/files/36901199/phi2-assignments-and-audits.zip
 
-uv run --no-sync python -m experiments.phi2_allocation_pilot_protocol artifacts/phi-2/tokenizer.json artifacts/allocation-inputs.json
-uv run --no-sync python -m experiments.phi2_allocation_pilot_study --model artifacts/phi-2 --inputs artifacts/allocation-inputs.json --output artifacts/allocation-pilot --groups 1
+uv run --no-sync python -m experiments.phi2_allocation_pilot_protocol artifacts/phi-2/tokenizer.json artifacts/allocation-inputs.json --exclude artifacts/phi2-assignments-and-audits.zip
+uv run --no-sync python -m experiments.phi2_allocation_pilot_study --model artifacts/phi-2 --inputs artifacts/allocation-inputs.json --exclude artifacts/phi2-assignments-and-audits.zip --output artifacts/allocation-pilot --groups 1
 uv run --no-sync python -m analyses.phi2_allocation_pilot_summary artifacts/allocation-pilot
 ```
