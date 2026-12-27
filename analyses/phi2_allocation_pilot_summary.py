@@ -45,6 +45,21 @@ def compare(first, second):
     return {"mean": float(difference.mean()), "low": float(low), "high": float(high)}
 
 
+def summarize_batches(summaries):
+    """Compare batched NNsight with Replay. ``speedup`` above one means batching is faster per mask."""
+    rows = {}
+    for size in summaries[0]["batched_nnsight"]:
+        cells = [s["batched_nnsight"][size] for s in summaries]
+        rows[size] = {
+            "mask_ms": 1e3 * float(np.mean([c["mask"] for c in cells])),
+            "setup_seconds": float(np.mean([c["setup"] for c in cells])),
+            "speedup": float(np.mean([s["timing"]["replay"]["mask"] / c["mask"] for s, c in zip(summaries, cells)])),
+            "max_error": max(c["max_error"] for c in cells),
+            "groups_with_same_choice": sum(c["same_choice"] for c in cells),
+            "worst_exact_winner_rank": max(c["exact_winner_rank"] for c in cells)}
+    return rows
+
+
 def summarize(groups):
     def mean(metric, **wanted):
         values = per_group(groups, metric, **wanted)
@@ -64,6 +79,7 @@ def summarize(groups):
                                **{m: mean(m, **wanted) for m in ("agree", "correct", "log_prob")}})
     grid = [{"ranking": r, "prompts": k, "masks": n, "agree": mean("agree", kind="grid", ranking=r, prompts=k, masks=n)}
             for r in RANKINGS for k, cap in CAPS.items() for n in GRID if n <= cap]
+    summaries = [s for s, _ in groups]
     primary = compare(agree("replay", 8, 8), agree("replay", 2, 2))
     return {
         "groups": len(groups), "qualified_groups": sum(s["qualified"] for s, _ in groups),
@@ -78,6 +94,10 @@ def summarize(groups):
             for r in RANKINGS for k in CAPS},
         "better_ranking_only": compare(agree("replay", 8, 2), agree("replay", 2, 2)),
         "better_scoring_only": compare(agree("replay", 2, 8), agree("replay", 2, 2)),
+        "mask_ms": {arm: 1e3 * float(np.mean([s["timing"][arm]["mask"] for s in summaries])) for arm in ARMS},
+        "batched_nnsight": summarize_batches(summaries),
+        "attention_skipped": {d: float(np.mean([s["attention_skipped"][d] for s in summaries]))
+                              for d in summaries[0]["attention_skipped"]},
         "splits": splits, "grid": grid,
     }
 

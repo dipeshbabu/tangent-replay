@@ -2,7 +2,8 @@
 
 Replay and NNsight return the same scores, so one bank of scores shows which
 circuit each method would pick under any split. Measured setup and scoring times
-decide how many masks each method could afford before the deadline.
+decide how many masks each method could afford before the deadline. A side test
+checks how fast batched NNsight is and whether its rounding changes the choice.
 """
 import argparse
 import json
@@ -13,12 +14,12 @@ import numpy as np
 import torch
 
 from experiments.phi2_allocation_pilot_protocol import (
-    ARMS, CAPS, CHUNK, DENSITY, DISCOVERY, GRID, HELDOUT, RANKINGS, TEMPLATES, affordable, choose,
-    masks_needed,
+    ARMS, BATCH_MASKS, BATCH_PROMPTS, BATCHES, CAPS, CHUNK, DENSITY, DISCOVERY, GRID, HELDOUT, RANKINGS,
+    SKIP_DENSITIES, TEMPLATES, affordable, attention_skipped, choose, compare_batched, masks_needed,
 )
 from experiments.phi2_budget_study import NNsightReplay, literal_for, targets_for
 from experiments.phi_compiler_study import (
-    CudaOps, ParallelPhi, contrast, equality, finish_request, make_context, numpy, save_json,
+    CudaOps, ParallelPhi, branch_mask, contrast, equality, finish_request, make_context, numpy, save_json,
 )
 from experiments.pythia_compiler_study.inputs import digest, make_bank, seed_for
 from experiments.pythia_compiler_study.ranking import rank_nodes
@@ -40,9 +41,25 @@ def replay_scorer(ctx):
     return score, lambda: engine.__exit__(None, None, None)
 
 
-def nnsight_scorer(tracer):
+class BatchedNNsight(NNsightReplay):
+    """Replay one graph over many masks, padding the last batch with its final mask."""
+
+    def evaluate(self, masks):
+        size = len(self.slot)
+        padded = np.concatenate([masks, np.repeat(masks[-1:], -len(masks) % size, axis=0)])
+        values = []
+        for batch in branch_mask(self.ctx, padded).split(size):
+            self.slot.copy_(batch)
+            self.graph.replay()
+            values.append(self.output.clone())
+        return numpy(torch.cat(values))[:len(masks)].copy()
+
+
+def nnsight_scorer(tracer, size=1):
+    method = NNsightReplay if size == 1 else BatchedNNsight
+
     def build(ctx):
-        control = NNsightReplay(tracer, ctx, np.ones((1, len(ctx.donor_mlp) * (
+        control = method(tracer, ctx, np.ones((size, len(ctx.donor_mlp) * (
             ctx.model.config.num_attention_heads + 1)), dtype=bool))
         return control.evaluate, control.close
     return build
@@ -88,7 +105,18 @@ def heldout_outcomes(model, records, masks):
     return {"agree": agree, "correct": correct, "log_prob": log_prob, "full_correct": full_correct}
 
 
-def run_group(model, group, replay, nnsight):
+def measure_batches(model, group, bank, exact, targets, batched):
+    """Time each batch size on the same masks and compare its choice with exact scores."""
+    rows = {}
+    for size, build in batched.items():
+        runs = [score_prompt(model, record, [bank[:BATCH_MASKS]], build)
+                for record in group["discovery"][:BATCH_PROMPTS]]
+        rows[size] = {"setup": float(np.mean([run[2] for run in runs])), "mask": float(np.mean([run[3] for run in runs])),
+                      **compare_batched(np.stack([run[0][0] for run in runs]), exact, targets)}
+    return rows
+
+
+def run_group(model, group, replay, nnsight, batched):
     """Return a JSON summary and the arrays needed to recompute it."""
     ranks, rank_seconds = {}, {}
     for prompts in RANKINGS:
@@ -113,6 +141,10 @@ def run_group(model, group, replay, nnsight):
     backend = equality(torch.from_numpy(values[0, 0, :2 * CHUNK]), torch.from_numpy(control[0]))
     timing = {"replay": {"setup": float(np.mean(setups)), "mask": float(np.mean(speeds))},
               "nnsight": {"setup": control_setup, "mask": control_speed}}
+    batches = measure_batches(model, group, banks[0], values[0], targets, batched)
+    heads = model.config.num_attention_heads
+    skipped = {f"{d:.2f}": attention_skipped(make_bank(len(ranks[2]), d, 1024, seed, ranks[2]), heads)
+               for d in SKIP_DENSITIES}
 
     picks = []
     for b, ranking in enumerate(RANKINGS):
@@ -143,6 +175,7 @@ def run_group(model, group, replay, nnsight):
     outcomes = heldout_outcomes(model, group["heldout"], unique)
     summary = {"group": group["group"], "template": group["template"], "rank_seconds": rank_seconds,
                "timing": timing, "picks": picks, "native_error": error, "backend_check": backend,
+               "batched_nnsight": batches, "attention_skipped": skipped,
                "qualified": bool(error <= 1e-4 and backend["qualified"])}
     return summary, {"values": values, "targets": targets, "banks": np.stack(banks), "circuits": unique, **outcomes}
 
@@ -185,7 +218,8 @@ def main():
                 continue
             allocated = torch.cuda.memory_allocated()
             start = clock()
-            summary, arrays = run_group(model, group, replay_scorer, nnsight_scorer(tracer))
+            summary, arrays = run_group(model, group, replay_scorer, nnsight_scorer(tracer),
+                                        {size: nnsight_scorer(tracer, size) for size in BATCHES})
             summary["seconds"], summary["memory_delta"] = finish_request(start, allocated)
             np.savez_compressed(stem.with_suffix(".npz"), **arrays)
             save_json(stem.with_suffix(".json"), summary)

@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -34,6 +35,38 @@ def test_more_prompts_can_change_the_choice_and_missing_scores_fail():
     assert protocol.choose(np.ones((2, 4)), np.zeros(2), 2, 4) == 0
 
 
+def test_attention_counts_as_skipped_only_without_heads():
+    # Two layers of two heads and an MLP. Keeping only the MLP still skips attention.
+    masks = np.array([[1, 0, 0, 0, 0, 1], [0, 0, 1, 0, 0, 0]], dtype=bool)
+    assert protocol.attention_skipped(masks, 2) == 0.75
+
+
+def test_batched_rounding_that_flips_the_choice_is_reported():
+    exact = np.array([[0.100, 0.101, 0.5]] * 2)
+    assert protocol.compare_batched(exact.copy(), exact, np.zeros(2))["same_choice"]
+    batched = exact + np.array([0.002, 0.0, 0.0])
+    row = protocol.compare_batched(batched, exact, np.zeros(2))
+    assert not row["same_choice"] and row["exact_winner_rank"] == 1
+    assert row["max_error"] == pytest.approx(0.002)
+
+
+def test_batched_graph_pads_and_keeps_mask_order():
+    nodes = 6
+    ctx = SimpleNamespace(input_ids=torch.zeros(1, 3), donor_mlp=[None] * 2,
+                          model=SimpleNamespace(config=SimpleNamespace(num_attention_heads=2)))
+    control = study.BatchedNNsight.__new__(study.BatchedNNsight)
+    control.ctx, control.slot, control.output = ctx, torch.ones(4, 2, 3, dtype=torch.bool), torch.zeros(4)
+    weights = 2.0 ** torch.arange(nodes)
+    control.graph = SimpleNamespace(
+        replay=lambda: control.output.copy_((control.slot.reshape(4, nodes) * weights).sum(dim=1)))
+    masks = np.random.default_rng(0).random((10, nodes)) > 0.5
+    assert np.array_equal(control.evaluate(masks), masks @ weights.numpy())
+
+
+def test_batch_sizes_divide_the_timing_chunk():
+    assert all(study.CHUNK % size == 0 for size in study.BATCHES)
+
+
 def cpu_replay(ctx):
     return lambda masks: np.asarray(evaluate_packed(ctx, masks)["contrasts"], dtype=np.float32), lambda: None
 
@@ -46,6 +79,8 @@ def cpu_control(ctx):
 def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
     for prompts, cap in {1: 64, 2: 64, 4: 32, 8: 16}.items():
         monkeypatch.setitem(protocol.CAPS, prompts, cap)
+    monkeypatch.setattr(study, "BATCH_MASKS", 64)
+    monkeypatch.setattr(study, "SKIP_DENSITIES", (0.20,))
     torch.manual_seed(1217)
     model = ParallelPhi(PhiForCausalLM(PhiConfig(
         vocab_size=128, hidden_size=64, intermediate_size=128, num_hidden_layers=4,
@@ -58,7 +93,7 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
     for number in range(2):
         group = {"group": number, "template": "t", "discovery": records[:8], "heldout": records[8:]}
         with torch.no_grad():
-            summary, arrays = study.run_group(model, group, cpu_replay, cpu_control)
+            summary, arrays = study.run_group(model, group, cpu_replay, cpu_control, {8: cpu_control})
         assert summary["qualified"], summary["native_error"]
         # Scores exist exactly where some split needs them.
         assert np.isfinite(arrays["values"]).sum(axis=2).tolist() == [[64, 64, 32, 32, 16, 16, 16, 16]] * 2
@@ -70,6 +105,8 @@ def test_group_runs_end_to_end_and_summarizes(monkeypatch, tmp_path):
         save_json(tmp_path / f"group-{number:02d}.json", summary)
     result = summarize(load(tmp_path))
     json.dumps(result)
+    assert result["batched_nnsight"]["8"]["groups_with_same_choice"] == 2
+    assert 0 <= result["attention_skipped"]["0.20"] <= 1
     assert result["groups"] == result["qualified_groups"] == 2
     # At these caps both arms afford every mask, so they must pick the same circuits.
     assert all(row["mean"] == 0 for row in result["same_split_replay_minus_nnsight"].values())

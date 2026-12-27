@@ -29,6 +29,10 @@ RANKINGS = (2, 8)  # Discovery prompts used to rank components.
 GRID = (1, 40, 80, 160, 320, 640, 1280, 2560)
 ARMS = ("nnsight", "replay")
 STEP = 32
+BATCHES = (8, 32, 128)  # Batched NNsight sizes. Each must divide CHUNK.
+BATCH_PROMPTS = 2
+BATCH_MASKS = 1280
+SKIP_DENSITIES = (0.10, 0.20)  # The two densities reported in the paper.
 
 
 def masks_needed(prompt):
@@ -57,6 +61,26 @@ def choose(values, targets, prompts, count):
     if block.shape != (prompts, count) or not count or not np.isfinite(block).all():
         raise ValueError("The split needs a finite score for every mask and prompt.")
     return int(np.square(block - np.asarray(targets)[:prompts, None]).mean(axis=0).argmin())
+
+
+def attention_skipped(masks, heads):
+    """Return the share of attention calls whose mask keeps no head in that layer."""
+    kept = np.asarray(masks, dtype=bool).reshape(len(masks), -1, heads + 1)[:, :, :heads].any(axis=2)
+    return float(1 - kept.mean())
+
+
+def compare_batched(batched, exact, targets):
+    """Report whether batched scores would lead to the same circuit as exact scores.
+
+    ``exact_winner_rank`` is where batched scoring places the exact winner, from
+    zero. A small rank means rescoring a short list would recover the winner.
+    """
+    prompts, count = batched.shape
+    winner = choose(exact, targets, prompts, count)
+    loss = np.square(batched.astype(np.float64) - np.asarray(targets)[:prompts, None]).mean(axis=0)
+    return {"max_error": float(np.abs(batched.astype(np.float64) - exact[:prompts, :count]).max()),
+            "same_choice": choose(batched, targets, prompts, count) == winner,
+            "exact_winner_rank": int(np.flatnonzero(np.argsort(loss, kind="stable") == winner)[0])}
 
 
 def prepare(tokenizer_path, prior_paths=()):
