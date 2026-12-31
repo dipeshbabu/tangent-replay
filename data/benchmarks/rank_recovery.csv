@@ -1,0 +1,17 @@
+study,model,task,method,exact_top10,groups,mean_seconds
+initial,Qwen3,arc,raw,3,16,6.256896467872139
+initial,Qwen3,arc,verify16,8,16,8.743009367999548
+initial,Qwen3,arc,replay,16,16,7.783384701186151
+initial,Qwen3,names,raw,8,16,4.1794662948104815
+initial,Qwen3,names,verify16,16,16,6.581775208371255
+initial,Qwen3,names,replay,16,16,6.983905469680394
+replication,Qwen3,arc,raw,7,24,6.109389967000122
+replication,Qwen3,arc,verify16,19,24,8.447081044626733
+replication,Qwen3,arc,adaptive,24,24,11.857629446086017
+replication,Qwen3,arc,native,24,24,10.240058675544182
+replication,Qwen3,arc,replay,24,24,7.943575328624623
+replication,SmolLM2,arc,raw,8,24,4.932932104204762
+replication,SmolLM2,arc,verify16,18,24,6.675948276119016
+replication,SmolLM2,arc,adaptive,24,24,8.27206459953959
+replication,SmolLM2,arc,native,24,24,8.072829372581813
+replication,SmolLM2,arc,replay,24,24,6.357323042412948

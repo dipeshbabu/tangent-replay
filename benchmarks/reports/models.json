@@ -1,0 +1,34 @@
+{
+  "Qwen3-1.7B-Base": {
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+    "kind": "qwen3",
+    "weights": 1720574976,
+    "files": {
+      "config.json": {
+        "blob": "78f3deadbfd84408806f8f8c46abbc9647f673d2",
+        "bytes": 727
+      },
+      "model.safetensors": {
+        "sha256": "6df85b39330e5a425ee36253d0f894e4387e4f0a15b9c53cb467d668e6b3a841",
+        "bytes": 3441185608
+      }
+    }
+  },
+  "SmolLM2-1.7B": {
+    "model": "HuggingFaceTB/SmolLM2-1.7B",
+    "revision": "effd688a12921b4cc83e3312b6feb579f70f9c71",
+    "kind": "llama",
+    "weights": 1711376384,
+    "files": {
+      "config.json": {
+        "blob": "fdd9cb3110ec94e0f9652f54a0fc48fe21595e78",
+        "bytes": 635
+      },
+      "model.safetensors": {
+        "sha256": "1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0",
+        "bytes": 3422777952
+      }
+    }
+  }
+}

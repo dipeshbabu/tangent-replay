@@ -1,0 +1,42 @@
+{
+  "Qwen3-1.7B-Base": {
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+    "kind": "qwen3",
+    "weights": 1720574976,
+    "files": {
+      "config.json": {
+        "blob": "78f3deadbfd84408806f8f8c46abbc9647f673d2",
+        "bytes": 727
+      },
+      "model.safetensors": {
+        "sha256": "6df85b39330e5a425ee36253d0f894e4387e4f0a15b9c53cb467d668e6b3a841",
+        "bytes": 3441185608
+      }
+    }
+  },
+  "phi-2": {
+    "model": "microsoft/phi-2",
+    "revision": "810d367871c1d460086d9f82db8696f2e0a0fcd0",
+    "kind": "phi",
+    "weights": 2779683840,
+    "files": {
+      "config.json": {
+        "blob": "011968cc02a5cca9fd46ecd994fc961e6906c0bd",
+        "bytes": 735
+      },
+      "model-00001-of-00002.safetensors": {
+        "sha256": "7fbcdefa72edf7527bf5da40535b57d9f5bd3d16829b94a9d25d2b457df62e84",
+        "bytes": 4995584424
+      },
+      "model-00002-of-00002.safetensors": {
+        "sha256": "17b98759e4b7953cbcf63ec49be7edbc9b863b57c207d84a52f5d2f5bcfcf6b4",
+        "bytes": 563832976
+      },
+      "model.safetensors.index.json": {
+        "blob": "fd9e856cfa23cd4bd5122f982feba515d23260a5",
+        "bytes": 35716
+      }
+    }
+  }
+}
